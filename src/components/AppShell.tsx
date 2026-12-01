@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -9,14 +9,19 @@ import {
   PackagePlus,
   Package,
   Users,
-  Tags,
+  ClipboardList,
+  BarChart3,
   CircleUser,
+  ContactRound,
+  Workflow,
+  Truck,
   LogOut,
   Menu,
   X,
   Home,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { registrarActividad } from "@/lib/actividad";
 import { ROL_LABEL, ROL_HOME, type Rol } from "@/lib/constants";
 import type { Perfil } from "@/lib/types";
 
@@ -47,6 +52,30 @@ function navPara(rol: Rol): NavItem[] {
     icon: PackagePlus,
     match: (p) => p === "/productos/nuevo",
   };
+  const clientes: NavItem = {
+    href: "/clientes",
+    label: "Clientes",
+    icon: ContactRound,
+    match: (p) => p.startsWith("/clientes"),
+  };
+  const kanban: NavItem = {
+    href: "/kanban",
+    label: "Kanban",
+    icon: Workflow,
+    match: (p) => p.startsWith("/kanban"),
+  };
+  const proveedores: NavItem = {
+    href: "/proveedores",
+    label: "Proveedores",
+    icon: Truck,
+    match: (p) => p.startsWith("/proveedores"),
+  };
+  const reportes: NavItem = {
+    href: "/reportes",
+    label: "Reportes",
+    icon: BarChart3,
+    match: (p) => p.startsWith("/reportes"),
+  };
 
   const cuenta: NavItem = {
     href: "/cuenta",
@@ -60,13 +89,17 @@ function navPara(rol: Rol): NavItem[] {
       inicio,
       productos,
       nuevo,
+      reportes,
+      proveedores,
+      clientes,
+      kanban,
       { href: "/admin/usuarios", label: "Usuarios", icon: Users, match: (p) => p.startsWith("/admin/usuarios") },
-      { href: "#", label: "Catálogos (próximamente)", icon: Tags, match: () => false, disabled: true },
+      { href: "/admin/logs", label: "Registro de actividad", icon: ClipboardList, match: (p) => p.startsWith("/admin/logs") },
       cuenta,
     ];
   }
-  if (rol === "operador") return [inicio, productos, nuevo, cuenta];
-  return [inicio, productos, cuenta];
+  if (rol === "operador") return [inicio, productos, nuevo, reportes, proveedores, clientes, kanban, cuenta];
+  return [inicio, productos, reportes, proveedores, clientes, kanban, cuenta];
 }
 
 export default function AppShell({
@@ -80,11 +113,36 @@ export default function AppShell({
   const router = useRouter();
   const [abierto, setAbierto] = useState(false);
   const [saliendo, setSaliendo] = useState(false);
+  const [errorActividad, setErrorActividad] = useState<string | null>(null);
   const items = navPara(perfil.rol);
+
+  useEffect(() => {
+    let vigente = true;
+    void registrarActividad("pagina.visitada", `Visitó ${pathname}.`, "pagina").catch((error: unknown) => {
+      if (vigente) {
+        setErrorActividad(error instanceof Error ? error.message : "No se pudo registrar la visita.");
+      }
+    });
+    return () => {
+      vigente = false;
+    };
+  }, [pathname]);
 
   async function cerrarSesion() {
     setSaliendo(true);
-    await createClient().auth.signOut();
+    try {
+      await registrarActividad("sesion.cerrada", "Cerró sesión.", "sesion");
+    } catch (error) {
+      setErrorActividad(error instanceof Error ? error.message : "No se pudo registrar el cierre de sesión.");
+      setSaliendo(false);
+      return;
+    }
+    const { error } = await createClient().auth.signOut();
+    if (error) {
+      setErrorActividad(`No se pudo cerrar la sesión: ${error.message}`);
+      setSaliendo(false);
+      return;
+    }
     router.replace("/login");
     router.refresh();
   }
@@ -122,6 +180,9 @@ export default function AppShell({
     <div className="border-t border-white/10 p-4">
       <p className="truncate text-sm font-semibold text-white">{perfil.nombre_completo}</p>
       <p className="truncate text-xs text-brand-200">{ROL_LABEL[perfil.rol]}</p>
+      {errorActividad && (
+        <p role="alert" className="mt-2 text-xs text-red-200">{errorActividad}</p>
+      )}
       <button
         onClick={cerrarSesion}
         disabled={saliendo}

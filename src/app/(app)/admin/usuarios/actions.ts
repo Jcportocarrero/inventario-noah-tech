@@ -173,11 +173,26 @@ export async function restablecerClave(input: { id: string; password: string }):
   const auth = clienteAuth();
   if (!auth) return SIN_LLAVE;
 
-  const { data: existe } = await ctx.supabase.from("perfiles").select("id").eq("id", input.id).limit(1);
+  const { data: existe } = await ctx.supabase
+    .from("perfiles")
+    .select("id, nombre_completo, correo")
+    .eq("id", input.id)
+    .limit(1);
   if (!existe || existe.length === 0) return { ok: false, error: "No se encontró el usuario." };
 
   const { error: errAuth } = await auth.auth.admin.updateUserById(input.id, { password });
   if (errAuth) return { ok: false, error: traducirErrorAuth(errAuth) };
 
-  return { ok: true };
+  const { error: errLog } = await ctx.supabase.from("logs_actividad").insert({
+    usuario_id: ctx.adminId,
+    accion: "usuario.clave_restablecida",
+    descripcion: `Restableció la contraseña de ${existe[0].nombre_completo} (${existe[0].correo}).`,
+    entidad: "usuario",
+    entidad_id: input.id,
+  });
+
+  return {
+    ok: true,
+    aviso: errLog ? "La contraseña se restableció, pero no se pudo registrar la actividad." : undefined,
+  };
 }

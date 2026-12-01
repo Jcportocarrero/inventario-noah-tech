@@ -207,8 +207,9 @@ export default function UsuariosTabla({ usuarios, yoId }: { usuarios: PerfilUsua
         <ClaveModal
           usuario={modal.usuario}
           onClose={() => setModal(null)}
-          onListo={(clave) => {
+          onListo={(clave, aviso) => {
             setEntrega({ correo: modal.usuario.correo, clave, motivo: "restablecida" });
+            if (aviso) setMensaje({ tipo: "aviso", texto: aviso });
             setModal(null);
           }}
         />
@@ -327,7 +328,7 @@ function ClaveModal({
 }: {
   usuario: PerfilUsuario;
   onClose: () => void;
-  onListo: (clave: string) => void;
+  onListo: (clave: string, aviso?: string) => void;
 }) {
   const [clave, setClave] = useState(() => generarClave());
   const [error, setError] = useState<string | null>(null);
@@ -343,7 +344,7 @@ function ClaveModal({
     const res = await restablecerClave({ id: usuario.id, password: clave });
     setGuardando(false);
     if (!res.ok) return setError(res.error);
-    onListo(clave);
+    onListo(clave, res.aviso);
   }
 
   return (

@@ -11,10 +11,11 @@ export const dynamic = "force-dynamic";
 export default async function AdminPage() {
   const { supabase, perfil } = await getSession();
 
-  const [kpisRes, stockRes, movRes] = await Promise.all([
+  const [kpisRes, stockRes, movRes, reparacionRes] = await Promise.all([
     supabase.from("v_kpis").select("*").maybeSingle(),
     supabase.from("v_stock_por_categoria").select("*").order("categoria"),
     supabase.rpc("ultimos_movimientos", { p_limit: 8 }),
+    supabase.from("productos").select("id", { count: "exact", head: true }).eq("estado", "en_reparacion"),
   ]);
 
   const kpis = (kpisRes.data ?? null) as KpisRow | null;
@@ -39,7 +40,7 @@ export default async function AdminPage() {
         }
       />
 
-      {(kpisRes.error || stockRes.error) && (
+      {(kpisRes.error || stockRes.error || reparacionRes.error) && (
         <div className="mb-6 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
           No se pudieron cargar algunos indicadores. Verifica que ejecutaste los scripts SQL 01 y 02
           en Supabase.
@@ -50,7 +51,7 @@ export default async function AdminPage() {
         <ResumenCard titulo="Productos activos" valor={kpis?.total_productos ?? 0} />
         <ResumenCard titulo="Disponibles" valor={kpis?.total_disponibles ?? 0} />
         <ResumenCard titulo="Categorías con stock bajo" valor={stockBajo} alerta={stockBajo > 0} />
-        <ResumenCard titulo="Mediciones de tiempo" valor={(kpis?.n_registros ?? 0) + (kpis?.n_busquedas ?? 0)} />
+        <ResumenCard titulo="En reparación" valor={reparacionRes.count ?? 0} alerta={(reparacionRes.count ?? 0) > 0} />
       </section>
 
       <section className="mt-8 grid gap-6 lg:grid-cols-2">

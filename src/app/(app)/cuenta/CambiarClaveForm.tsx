@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { CheckCircle2, Loader2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { registrarActividad } from "@/lib/actividad";
 import { validarClave } from "@/lib/usuarios-validacion";
 
 export default function CambiarClaveForm({ correo }: { correo: string }) {
@@ -45,6 +46,17 @@ export default function CambiarClaveForm({ correo }: { correo: string }) {
           ? "La contraseña es demasiado débil. Usa letras, números y más caracteres."
           : "No se pudo cambiar la contraseña. Inténtalo de nuevo."
       );
+    }
+
+    try {
+      await registrarActividad("cuenta.clave_cambiada", "Cambió su contraseña.", "usuario");
+    } catch (error) {
+      setError(
+        error instanceof Error
+          ? `La contraseña cambió, pero ${error.message.toLowerCase()}`
+          : "La contraseña cambió, pero no se pudo registrar la actividad."
+      );
+      return;
     }
 
     setOk(true);

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { AlertCircle, Eye, EyeOff, Loader2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { registrarActividad } from "@/lib/actividad";
 
 const ERRORES_URL: Record<string, string> = {
   "sin-acceso": "Tu usuario no tiene acceso al sistema o está inactivo. Contacta al administrador.",
@@ -47,6 +48,15 @@ export default function LoginForm({ errorInicial }: { errorInicial?: string }) {
 
     if (authError) {
       setError(traducirError(authError.message));
+      setCargando(false);
+      return;
+    }
+
+    try {
+      await registrarActividad("sesion.iniciada", "Inició sesión.", "sesion");
+    } catch (error) {
+      await supabase.auth.signOut();
+      setError(error instanceof Error ? error.message : "No se pudo registrar el inicio de sesión.");
       setCargando(false);
       return;
     }

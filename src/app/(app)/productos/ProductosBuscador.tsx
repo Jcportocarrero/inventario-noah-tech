@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Loader2, Search } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { registrarMetrica } from "@/lib/metricas";
+import { registrarActividad } from "@/lib/actividad";
 import { ESTADO_LABEL, type Estado } from "@/lib/constants";
 import { formatDate } from "@/lib/format";
 import type { Opcion, ProductoFila } from "@/lib/types";
@@ -64,7 +65,18 @@ export default function ProductosBuscador({
       const { data, error: err } = await query;
       if (id !== peticion.current) return; // llego una respuesta mas nueva
       if (err) setError("No se pudo cargar la lista de productos.");
-      else setFilas((data ?? []) as unknown as ProductoFila[]);
+      else {
+        setFilas((data ?? []) as unknown as ProductoFila[]);
+        if (texto || categoria || ubicacion || estado) {
+          void registrarActividad(
+            "productos.busqueda",
+            `Buscó productos; se encontraron ${(data ?? []).length} resultado(s).`,
+            "producto"
+          ).catch((error: unknown) => {
+            setError(error instanceof Error ? error.message : "No se pudo registrar la búsqueda.");
+          });
+        }
+      }
       setCargando(false);
     }, 250);
     return () => clearTimeout(t);
